@@ -12,7 +12,8 @@ not bake images, render, or turn renderer-specific nodes into portable USD.
 ### 1. Author mesh UVs
 
 Load `openusd-stage`, discover `set_mesh_uvs`, and describe the returned slug.
-Use that actual slug with `dccmcp call`:
+Install `dccmcp` separately using the [CLI instructions](../README.md#install-or-update-the-cli),
+then use that actual slug with `dccmcp call`:
 
 ```json
 {
