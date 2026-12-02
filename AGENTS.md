@@ -53,7 +53,7 @@ Run `vx just --list` for the authoritative list — **never invent a recipe name
 ## Do / Don't
 
 - **Do** single-source agent instructions here. This is the only agent contract file at the repo root.
-- **Do** prefer typed skills and tools over raw scripts, and drive the host through `dcc-mcp-cli` (`search` / `describe` / `call` / `load-skill`) rather than adapter-local Python.
+- **Do** prefer typed skills and tools over raw scripts, and drive the host through `dccmcp`, following the `next_step` returned by `search` rather than adapter-local Python.
 - **Don't** add `CLAUDE.md` / `GEMINI.md` / `CURSOR.md` / `ANTHROPIC.md` / `OPENAI.md` / `COPILOT.md` / `CODEBUDDY.md` / `.cursorrules` / `.clinerules` / `.windsurfrules` at the root. This repo has no `docs/integrations/`; keep any vendor-specific notes here.
 - **Don't** hardcode an exact version in tests (`assert __version__ == "X.Y.Z"`) — release-please bumps will break it. Use `>=` or read package metadata.
 - **Don't** commit build artifacts to the repo root (`dist/`, `build/`, `*.egg-info`, `coverage.json`).
