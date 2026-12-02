@@ -78,7 +78,8 @@ Exit codes are stable:
 
 The server binds to loopback on an OS-assigned port unless configured
 otherwise. It has no external OpenUSD API endpoint or authentication token.
-Discover the active endpoint through `dcc-mcp-cli list`.
+Discover the active endpoint through `dccmcp list`. The doctor report currently
+names the compatible `dcc-mcp-cli list` entry point.
 
 ## Verify
 
@@ -223,7 +224,7 @@ Use `0` for OS assignment or a value from 1 through 65535.
 ### Service is not discovered
 
 Doctor does not start the server. Start `dcc-mcp-openusd`, then use
-`dcc-mcp-cli list`. The adapter uses a local standalone MCP endpoint and has no
+`dccmcp list`. The adapter uses a local standalone MCP endpoint and has no
 remote OpenUSD authentication/configuration step.
 
 ### Pidfile exists but the service does not
