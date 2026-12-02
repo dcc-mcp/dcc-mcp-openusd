@@ -78,8 +78,10 @@ Exit codes are stable:
 
 The server binds to loopback on an OS-assigned port unless configured
 otherwise. It has no external OpenUSD API endpoint or authentication token.
-Discover the active endpoint through `dccmcp list`. The doctor report currently
-names the compatible `dcc-mcp-cli list` entry point.
+Install `dccmcp` separately using the [CLI instructions](README.md#install-or-update-the-cli);
+the adapter wheel does not provide it. Discover the active endpoint through
+`dccmcp list`. The doctor report currently names the compatible
+`dcc-mcp-cli list` entry point.
 
 ## Verify
 
