@@ -68,6 +68,10 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/dcc
 
 Keep an official build current through the release manifest:
 
+On Linux, standalone CLI 0.23.0 and 0.23.1 installations should first rerun
+the official installer with their existing `--install-dir`; their updater can
+remove executable permission.
+
 ```bash
 dccmcp update check
 dccmcp update
