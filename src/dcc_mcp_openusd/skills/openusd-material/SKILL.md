@@ -19,8 +19,9 @@ metadata:
 # OpenUSD Material
 
 Author materials using UsdShadeMaterial and PBR UsdPreviewSurface inputs, then bind
-them to prims. Requires the pxr OpenUSD runtime — all tools fail with a
-clear error when pxr is not available.
+them to prims. Authoring and applying bindings require the pxr OpenUSD runtime.
+`suggest_material_bind` can report suggestions for readable USDA stages without
+pxr; applying a suggestion still requires pxr.
 
 ## Workflow
 
