@@ -73,10 +73,11 @@ dccmcp update check
 dccmcp update
 ```
 
-`update` checks, downloads, and stages the latest CLI for a later eligible
-operational launch. Version, help, and read-only checks leave the staged update
-pending. It does not update a running `dcc-mcp-server`; update that server in
-its own environment.
+`update` checks, downloads, and stages the latest CLI. A later ordinary command
+such as `dccmcp list` applies the staged update unless `--no-update-maintenance`
+is set. Help, version, `update inspect`, and `update discover` leave it pending.
+It does not update a running `dcc-mcp-server`; update that server in its own
+environment.
 
 ```bash
 dccmcp dcc-types

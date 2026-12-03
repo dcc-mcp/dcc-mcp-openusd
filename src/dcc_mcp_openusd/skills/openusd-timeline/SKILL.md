@@ -71,7 +71,7 @@ Always re-supply `start_time_code` when retrying an anchored import:
 
 ```bash
 # not: import_timeline(stage_file, otio_file)              # resets to 1..84
-dccmcp call openusd_timeline__import_timeline \
+dccmcp call '<discovered-instance-qualified-tool-slug>' \
   --json '{"stage_file":"shot.usda","otio_file":"shot.otio","start_time_code":1001}'
 ```
 
