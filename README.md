@@ -103,7 +103,7 @@ stages, and package USDZ-like archives. It is designed to plug into the
 ## Install
 
 Follow the [wheel-first installation and lifecycle guide](install.md). The
-adapter requires `dcc-mcp-core>=0.19.45`. After installing a trusted wheel, run:
+adapter requires `dcc-mcp-core>=0.22.2`. After installing a trusted wheel, run:
 
 ```bash
 dcc-mcp-openusd doctor --json

@@ -15,7 +15,7 @@ from dcc_mcp_openusd.__version__ import __version__
 from dcc_mcp_openusd.runtime import create_stage, detect_runtime, list_stage
 from dcc_mcp_openusd.timeline import detect_otio
 
-MIN_CORE_VERSION = "0.19.45"
+MIN_CORE_VERSION = "0.22.2"
 MIN_PXR_VERSION = "24.11"
 MIN_OTIO_VERSION = "0.15"
 
