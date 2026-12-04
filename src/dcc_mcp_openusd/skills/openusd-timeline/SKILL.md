@@ -5,7 +5,7 @@ description: >-
   into a USD stage time axis, export a stage back to OTIO, and assert
   round-trip parity.
 license: MIT
-compatibility: "Python 3.9+; dcc-mcp-core 0.18.2+; requires pxr (usd-core) OpenUSD runtime; requires opentimelineio (pip install \"dcc-mcp-openusd[timeline]\")"
+compatibility: "Python 3.9+; dcc-mcp-core 0.22.2+; requires pxr (usd-core) OpenUSD runtime; requires opentimelineio (pip install \"dcc-mcp-openusd[timeline]\")"
 allowed-tools: Bash Read Write
 metadata:
   dcc-mcp:

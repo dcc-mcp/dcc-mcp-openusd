@@ -19,7 +19,7 @@ def test_doctor_reports_the_real_runtime_mode_without_overstating_capabilities(c
     assert report["schema_version"] == "1.0"
     assert report["operation"] == "doctor"
     assert report["directly_usable"] is True
-    assert report["requirements"]["min_core_version"] == "0.19.45"
+    assert report["requirements"]["min_core_version"] == "0.22.2"
     assert report["requirements"]["min_pxr_version"] == "24.11"
     assert report["runtime"]["mode"] in {"pxr", "text-fallback"}
     if report["runtime"]["mode"] == "pxr":
@@ -34,7 +34,7 @@ def test_doctor_reports_the_real_runtime_mode_without_overstating_capabilities(c
 
 
 def test_doctor_rejects_core_below_the_supported_floor(monkeypatch, capsys) -> None:
-    monkeypatch.setattr(doctor, "core_version", "0.19.1")
+    monkeypatch.setattr(doctor, "core_version", "0.22.1")
 
     exit_code = main(["doctor", "--json"])
 
