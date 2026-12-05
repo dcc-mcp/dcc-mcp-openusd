@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.3](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.11.2...v0.11.3) (2026-12-05)
+
+
+### Documentation
+
+* clarify OpenUSD CLI prerequisite ([f8d8a01](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/f8d8a01402900098dc6cbe4f847d6a4540cab3b6))
+* refresh OpenUSD agent CLI guidance ([7cab2b1](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/7cab2b13305c848cc48d136117f9834e5001a0ad))
+* refresh the generated DCC-MCP host matrix pointer ([#83](https://github.com/dcc-mcp/dcc-mcp-openusd/issues/83)) ([f5b855c](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/f5b855c7a36fa00a02d93bbba32d4995e0d62901))
+
 ## [0.11.2](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.11.1...v0.11.2) (2026-10-17)
 
 
