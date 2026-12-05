@@ -27,7 +27,7 @@ Run `vx just --list` for the authoritative list — **never invent a recipe name
 | Path | Role |
 |---|---|
 | `src/dcc_mcp_openusd/` | Adapter package — `server.py`, `runtime.py`, `cli.py`, `doctor.py`, `validation.py`, `__version__.py` |
-| `src/dcc_mcp_openusd/skills/` | 7 shipped skills (`openusd-animation`, `-composition`, `-light-camera`, `-material`, `-project`, `-stage`, `-validate`) plus `recipes/` and `SKILLS_INDEX.md`; shipped as wheel artifacts |
+| `src/dcc_mcp_openusd/skills/` | 8 shipped skills (`openusd-animation`, `-composition`, `-light-camera`, `-material`, `-project`, `-stage`, `-timeline`, `-validate`) plus `recipes/` and `SKILLS_INDEX.md`; shipped as wheel artifacts |
 | `tests/` | pytest suite (`testpaths = ["tests"]`, `pythonpath = ["src"]`) |
 | `tools/lint_skills.py` | Skill contract linter; runs as part of `preflight` |
 | `docs/assets/` | Logo and images |
