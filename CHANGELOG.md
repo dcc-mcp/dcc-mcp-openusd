@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.12.0](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.11.2...v0.12.0) (2026-12-09)
+
+
+### Features
+
+* **composition:** add read-only composition provenance diagnostics ([2dba3c5](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/2dba3c51fad5cb388e895792e5bcf7c296af0998))
+
+
+### Bug Fixes
+
+* **composition:** resolve winning opinion and inherited purpose correctly ([736ee7a](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/736ee7aa441b24882d2df9b767f2c98de33b7834))
+
+
+### Documentation
+
+* clarify OpenUSD CLI prerequisite ([f8d8a01](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/f8d8a01402900098dc6cbe4f847d6a4540cab3b6))
+* clarify update and discovery behavior ([b35362a](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/b35362a151488469159b35c83a1ce1f25a09d9af))
+* correct OpenUSD agent contracts ([3246cbe](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/3246cbe28e4a911eda03b07677b5833427780fbc))
+* note legacy Linux updater limitation ([089ce32](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/089ce3228bc1b9da9c89dc0b70baabbb98223998))
+* refresh OpenUSD agent CLI guidance ([7cab2b1](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/7cab2b13305c848cc48d136117f9834e5001a0ad))
+* refresh the generated DCC-MCP host matrix pointer ([#83](https://github.com/dcc-mcp/dcc-mcp-openusd/issues/83)) ([f5b855c](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/f5b855c7a36fa00a02d93bbba32d4995e0d62901))
+
 ## [0.11.2](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.11.1...v0.11.2) (2026-10-17)
 
 
