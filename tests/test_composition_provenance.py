@@ -112,6 +112,82 @@ class TestDiagnosticsPxrAvailable:
         assert result["truncated"] is False
         assert open(root, "rb").read() == before, "diagnostics must not write the stage"
 
+    def test_explain_attribute_default_value_winner_ignores_stronger_time_samples(self, tmp_path):
+        """A stronger layer's time samples must not be named as the source of a
+        default-time value that actually resolves from a weaker layer's default."""
+        pxr = pytest.importorskip("pxr")
+        Usd, Sdf = pxr.Usd, pxr.Sdf
+
+        weak = tmp_path / "weak.usda"
+        strong = tmp_path / "strong.usda"
+        root = tmp_path / "scene.usda"
+
+        weak_stage = Usd.Stage.CreateNew(str(weak))
+        weak_prim = weak_stage.DefinePrim("/World/Obj", "Xform")
+        weak_prim.CreateAttribute("speed", Sdf.ValueTypeNames.Float).Set(10.0)
+        weak_stage.GetRootLayer().Save()
+
+        # Stronger layer authors only a time sample at frame 1, no default.
+        strong_stage = Usd.Stage.CreateNew(str(strong))
+        strong_prim = strong_stage.DefinePrim("/World/Obj", "Xform")
+        strong_prim.CreateAttribute("speed", Sdf.ValueTypeNames.Float).Set(20.0, 1.0)
+        strong_stage.GetRootLayer().Save()
+
+        root_stage = Usd.Stage.CreateNew(str(root))
+        root_stage.DefinePrim("/World/Obj", "Xform")
+        root_stage.GetRootLayer().subLayerPaths.insert(0, strong.name)
+        root_stage.GetRootLayer().subLayerPaths.insert(1, weak.name)
+        root_stage.GetRootLayer().Save()
+
+        result = explain_attribute(str(root), "/World/Obj", "speed")
+
+        assert result["resolved_value"] == 10.0
+        # The default-time value resolves from the weaker layer's default, even
+        # though the strongest spec carries only a time sample.
+        assert result["winning_opinion"]["value"] == 10.0
+        assert os.path.basename(result["winning_opinion"]["layer"]) == os.path.basename(weak)
+        assert result["winning_opinion"]["authored"] is True
+        # The stronger time-sample opinion is still reported in the ordered list.
+        assert any(
+            os.path.basename(op["layer"] or "") == os.path.basename(strong) and op["time_samples"]
+            for op in result["opinions"]
+        )
+
+    def test_explain_attribute_time_sample_winner(self, tmp_path):
+        """When the default-time value resolves from time samples, the winner
+        must be a spec that actually carries time samples."""
+        pxr = pytest.importorskip("pxr")
+        Usd, Sdf = pxr.Usd, pxr.Sdf
+
+        weak = tmp_path / "weak.usda"
+        strong = tmp_path / "strong.usda"
+        root = tmp_path / "scene.usda"
+
+        weak_stage = Usd.Stage.CreateNew(str(weak))
+        weak_prim = weak_stage.DefinePrim("/World/Obj", "Xform")
+        weak_prim.CreateAttribute("speed", Sdf.ValueTypeNames.Float).Set(10.0)
+        weak_stage.GetRootLayer().Save()
+
+        # The stronger layer supplies both a default and an animated sample.
+        strong_stage = Usd.Stage.CreateNew(str(strong))
+        strong_prim = strong_stage.DefinePrim("/World/Obj", "Xform")
+        strong_attr = strong_prim.CreateAttribute("speed", Sdf.ValueTypeNames.Float)
+        strong_attr.Set(30.0)
+        strong_attr.Set(20.0, 1.0)
+        strong_stage.GetRootLayer().Save()
+
+        root_stage = Usd.Stage.CreateNew(str(root))
+        root_stage.DefinePrim("/World/Obj", "Xform")
+        root_stage.GetRootLayer().subLayerPaths.insert(0, strong.name)
+        root_stage.GetRootLayer().subLayerPaths.insert(1, weak.name)
+        root_stage.GetRootLayer().Save()
+
+        result = explain_attribute(str(root), "/World/Obj", "speed")
+
+        assert result["resolved_value"] == 30.0
+        assert result["winning_opinion"]["value"] == 30.0
+        assert os.path.basename(result["winning_opinion"]["layer"]) == os.path.basename(strong)
+
     def test_explain_attribute_missing_attribute_is_an_error(self, tmp_path):
         root, _base, _override = _make_layered_stage(tmp_path)
         with pytest.raises(OpenUsdError, match="Attribute not found"):
@@ -167,6 +243,32 @@ class TestDiagnosticsPxrAvailable:
         result = why_not_visible(root, "/World/Hero")
         assert result["visible"] is True
         assert result["reasons"] == []
+
+    def _make_purpose_stage(self, tmp_path):
+        """Build a hierarchy: a default-purpose root, a guide parent and a
+        child that inherits guide because it authors no purpose of its own."""
+        pxr = pytest.importorskip("pxr")
+        Usd, UsdGeom = pxr.Usd, pxr.UsdGeom
+        stage_file = tmp_path / "purposes.usda"
+        stage = Usd.Stage.CreateNew(str(stage_file))
+        stage.DefinePrim("/World/Root", "Xform")
+        guide = stage.DefinePrim("/World/Root/Guide", "Xform")
+        UsdGeom.Imageable(guide).CreatePurposeAttr().Set("guide")
+        stage.DefinePrim("/World/Root/Guide/Child", "Xform")
+        stage.GetRootLayer().Save()
+        return str(stage_file)
+
+    def test_explain_prim_reports_inherited_purpose(self, tmp_path):
+        stage_file = self._make_purpose_stage(tmp_path)
+        result = explain_prim(stage_file, "/World/Root/Guide/Child")
+        assert result["purpose"] == "guide"
+
+    def test_why_not_visible_honours_inherited_purpose(self, tmp_path):
+        stage_file = self._make_purpose_stage(tmp_path)
+        result = why_not_visible(stage_file, "/World/Root/Guide/Child")
+        assert result["details"]["purpose"] == "guide"
+        assert result["visible"] is False
+        assert any("guide" in reason for reason in result["reasons"])
 
     @pytest.mark.parametrize("bad", [0, -1, True, "8"])
     def test_explain_attribute_rejects_invalid_max_opinions(self, tmp_path, bad):
