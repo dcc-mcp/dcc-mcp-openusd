@@ -3408,6 +3408,242 @@ def set_variant_selection(stage_file: str, prim_path: str, variant_set_name: str
     }
 
 
+# --- composition diagnostics (read-only) ------------------------------------
+
+#: Cap on opinions / composition arcs returned by the diagnostic tools so a
+#: deeply layered stage cannot produce an unbounded payload.
+MAX_COMPOSITION_OPINIONS = 128
+
+
+def _json_safe_value(value: Any) -> Any:
+    """Convert a pxr/Gf/Vt value to plain JSON-serializable data."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_json_safe_value(item) for item in value]
+    try:
+        length = len(value)
+    except TypeError:
+        length = 0
+    if length:
+        # Gf vectors expose Get(index); Vt arrays are indexable or iterable.
+        if hasattr(value, "Get"):
+            return [_json_safe_value(value.Get(i)) for i in range(length)]
+        try:
+            return [_json_safe_value(value[i]) for i in range(length)]
+        except (TypeError, IndexError, KeyError):
+            pass
+    try:
+        return [_json_safe_value(item) for item in value]
+    except TypeError:
+        pass
+    return str(value)
+
+
+def _layer_label(layer: Any) -> Optional[str]:
+    """Return a stable identifier for an Sdf layer."""
+    if layer is None:
+        return None
+    identifier = str(getattr(layer, "identifier", "") or "")
+    return identifier or str(getattr(layer, "realPath", "") or "") or None
+
+
+def _validate_opinion_limit(max_opinions: int) -> int:
+    """Validate the caller-supplied bound on returned opinions."""
+    if isinstance(max_opinions, bool) or not isinstance(max_opinions, int) or max_opinions <= 0:
+        raise OpenUsdError("max_opinions must be a positive integer")
+    return max_opinions
+
+
+def explain_attribute(
+    stage_file: str,
+    prim_path: str,
+    attribute_name: str,
+    max_opinions: int = MAX_COMPOSITION_OPINIONS,
+) -> Dict[str, Any]:
+    """Explain which layers contribute to an attribute's composed value.
+
+    Read-only: opens the stage without saving any layer. The property stack is
+    returned in strongest-to-weakest order, so the first opinion carrying an
+    authored value is the one that wins composition. Weaker opinions are kept
+    so an agent can explain why a sparse override changed the result.
+    """
+    path = _existing_file(stage_file)
+    prim_path = _normalize_prim_path(prim_path)
+    if not isinstance(attribute_name, str) or not attribute_name.strip():
+        raise OpenUsdError("attribute_name must name an attribute")
+    limit = _validate_opinion_limit(max_opinions)
+
+    stage = _open_stage(path)
+    prim = stage.GetPrimAtPath(prim_path)
+    if not prim or not prim.IsValid():
+        raise OpenUsdError(f"Prim not found: {prim_path}")
+    attr = prim.GetAttribute(attribute_name)
+    if not attr or not attr.IsValid():
+        raise OpenUsdError(f"Attribute not found: {attribute_name} on {prim_path}")
+
+    opinions: List[Dict[str, Any]] = []
+    truncated = False
+    for spec in attr.GetPropertyStack():
+        if len(opinions) >= limit:
+            truncated = True
+            break
+        has_value = bool(spec.HasInfo(spec.DefaultValueKey))
+        samples = [
+            {"time": float(time), "value": _json_safe_value(spec.QueryTimeSample(time))}
+            for time in spec.ListTimeSamples()
+        ]
+        opinions.append(
+            {
+                "layer": _layer_label(spec.layer),
+                "path": str(spec.path),
+                "authored": has_value,
+                "value": _json_safe_value(spec.GetInfo(spec.DefaultValueKey)) if has_value else None,
+                "time_samples": samples,
+            }
+        )
+
+    winning = next((op for op in opinions if op["authored"] or op["time_samples"]), None)
+    return {
+        "stage_file": str(path),
+        "prim_path": prim_path,
+        "attribute_name": attribute_name,
+        "resolved_value": _json_safe_value(attr.Get()),
+        "winning_opinion": winning,
+        "opinion_count": len(opinions),
+        "truncated": truncated,
+        "opinions": opinions,
+        "runtime": "pxr",
+    }
+
+
+def explain_prim(
+    stage_file: str,
+    prim_path: str,
+    max_opinions: int = MAX_COMPOSITION_OPINIONS,
+) -> Dict[str, Any]:
+    """Explain how composition arcs, variants and visibility build a prim.
+
+    Read-only counterpart to the composition authoring tools: reports arcs in
+    the order pxr composes them, active variant selections together with the
+    layer that authored each selection, and the prim's visibility/purpose.
+    """
+    path = _existing_file(stage_file)
+    prim_path = _normalize_prim_path(prim_path)
+    limit = _validate_opinion_limit(max_opinions)
+
+    stage = _open_stage(path)
+    prim = stage.GetPrimAtPath(prim_path)
+    if not prim or not prim.IsValid():
+        raise OpenUsdError(f"Prim not found: {prim_path}")
+
+    composition: List[Dict[str, Any]] = []
+    truncated = False
+    try:
+        from pxr import Usd  # type: ignore
+
+        for node in Usd.PrimCompositionQuery(prim).GetCompositionArcs():
+            if len(composition) >= limit:
+                truncated = True
+                break
+            arc_type = node.GetArcType()
+            target_path = str(node.GetTargetPrimPath())
+            composition.append(
+                {
+                    "arc": str(getattr(arc_type, "displayName", arc_type)),
+                    "introducing_layer": _layer_label(node.GetIntroducingLayer()),
+                    "target_layer": _layer_label(node.GetTargetLayer()),
+                    "target_path": target_path,
+                    "is_variant": target_path.endswith("}"),
+                }
+            )
+    except Exception:
+        # Arc introspection is optional metadata; the other facts still stand.
+        composition = []
+        truncated = False
+
+    variants: List[Dict[str, Any]] = []
+    try:
+        variant_sets = prim.GetVariantSets()
+        for name in variant_sets.GetNames():
+            variant_set = variant_sets.GetVariantSet(name)
+            selection = variant_set.GetVariantSelection()
+            selected_by = None
+            for spec in prim.GetPrimStack():
+                if spec.variantSelections.get(name) == selection:
+                    selected_by = _layer_label(spec.layer)
+                    break
+            variants.append(
+                {
+                    "name": name,
+                    "selection": selection,
+                    "selected_by": selected_by,
+                    "available": list(variant_set.GetVariantNames()),
+                }
+            )
+    except Exception:
+        variants = []
+
+    active = bool(prim.IsActive())
+    visible = "inactive" if not active else "unknown"
+    purpose: Optional[str] = None
+    try:
+        from pxr import UsdGeom  # type: ignore
+
+        imageable = UsdGeom.Imageable(prim)
+        if imageable:
+            computed = str(imageable.ComputeVisibility())
+            if computed:
+                visible = computed
+            purpose_attr = imageable.GetPurposeAttr()
+            if purpose_attr:
+                purpose = str(purpose_attr.Get())
+    except Exception:
+        pass
+
+    return {
+        "stage_file": str(path),
+        "prim_path": prim_path,
+        "active": active,
+        "visibility": visible,
+        "purpose": purpose,
+        "composition": composition,
+        "arc_count": len(composition),
+        "truncated": truncated,
+        "variants": variants,
+        "runtime": "pxr",
+    }
+
+
+def why_not_visible(
+    stage_file: str,
+    prim_path: str,
+    max_opinions: int = MAX_COMPOSITION_OPINIONS,
+) -> Dict[str, Any]:
+    """Report why a prim is hidden by composition, visibility or purpose.
+
+    Read-only: builds on :func:`explain_prim` and translates the composed
+    facts into plain-language reasons an agent can relay to a user.
+    """
+    details = explain_prim(stage_file, prim_path, max_opinions=max_opinions)
+    reasons: List[str] = []
+    if not details["active"]:
+        reasons.append("prim is inactive")
+    if details["visibility"] == "invisible":
+        reasons.append("visibility is set to 'invisible'")
+    if details["purpose"] and details["purpose"] != "default":
+        reasons.append("purpose '{}' is not rendered by default viewers".format(details["purpose"]))
+
+    return {
+        "stage_file": details["stage_file"],
+        "prim_path": details["prim_path"],
+        "visible": not reasons,
+        "reasons": reasons,
+        "details": details,
+        "runtime": "pxr",
+    }
+
+
 # --- asset_import contract adapters -----------------------------------------
 
 
