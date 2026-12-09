@@ -3414,6 +3414,9 @@ def set_variant_selection(stage_file: str, prim_path: str, variant_set_name: str
 #: deeply layered stage cannot produce an unbounded payload.
 MAX_COMPOSITION_OPINIONS = 128
 
+#: Purposes rendered by a default USD viewer (usdview enables all but guide).
+VIEWER_ENABLED_PURPOSES = frozenset({"default", "render", "proxy"})
+
 
 def _json_safe_value(value: Any) -> Any:
     """Convert a pxr/Gf/Vt value to plain JSON-serializable data."""
@@ -3455,6 +3458,38 @@ def _validate_opinion_limit(max_opinions: int) -> int:
     return max_opinions
 
 
+def _default_time_winning_spec(attr: Any, opinions: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Pick the spec that actually supplies the attribute's default-time value.
+
+    A property stack is ordered strongest-first, but the strongest spec may
+    only author time samples while the composed default value comes from a
+    weaker spec's authored default. USD decides this by value-resolution
+    source, not by stack order, so consult ``GetResolveInfo`` at the default
+    time and pick the first spec that can supply that kind of value:
+    an authored default for ``Default`` resolves, otherwise time samples for
+    ``TimeSamples`` / ``Spline`` / ``ValueClips``. ``None`` means no spec wins.
+    """
+    from pxr import Usd  # type: ignore
+
+    try:
+        source = attr.GetResolveInfo(Usd.TimeCode.Default()).GetSource()
+    except Exception:
+        source = Usd.ResolveInfoSourceNone
+
+    default_sources = {Usd.ResolveInfoSourceDefault, Usd.ResolveInfoSourceFallback}
+    sample_sources = {
+        Usd.ResolveInfoSourceTimeSamples,
+        Usd.ResolveInfoSourceSpline,
+        Usd.ResolveInfoSourceValueClips,
+    }
+    for opinion in opinions:
+        if source in default_sources and opinion["authored"]:
+            return opinion
+        if source in sample_sources and opinion["time_samples"]:
+            return opinion
+    return None
+
+
 def explain_attribute(
     stage_file: str,
     prim_path: str,
@@ -3464,9 +3499,11 @@ def explain_attribute(
     """Explain which layers contribute to an attribute's composed value.
 
     Read-only: opens the stage without saving any layer. The property stack is
-    returned in strongest-to-weakest order, so the first opinion carrying an
-    authored value is the one that wins composition. Weaker opinions are kept
-    so an agent can explain why a sparse override changed the result.
+    returned in strongest-to-weakest order. The winning opinion is chosen by
+    USD's value-resolution source at the default time, not by raw stack order:
+    a stronger spec that only carries time samples is not the source of a
+    default value that resolves from a weaker spec's authored default. Weaker
+    opinions are kept so an agent can explain a sparse override.
     """
     path = _existing_file(stage_file)
     prim_path = _normalize_prim_path(prim_path)
@@ -3503,7 +3540,7 @@ def explain_attribute(
             }
         )
 
-    winning = next((op for op in opinions if op["authored"] or op["time_samples"]), None)
+    winning = _default_time_winning_spec(attr, opinions)
     return {
         "stage_file": str(path),
         "prim_path": prim_path,
@@ -3595,9 +3632,12 @@ def explain_prim(
             computed = str(imageable.ComputeVisibility())
             if computed:
                 visible = computed
-            purpose_attr = imageable.GetPurposeAttr()
-            if purpose_attr:
-                purpose = str(purpose_attr.Get())
+            # ComputePurpose folds in the purpose inherited from ancestors;
+            # the raw purpose attribute only reports opinions on this prim,
+            # so a child of a guide prim would otherwise look like default.
+            effective_purpose = imageable.ComputePurpose()
+            if effective_purpose is not None:
+                purpose = str(effective_purpose)
     except Exception:
         pass
 
@@ -3631,7 +3671,10 @@ def why_not_visible(
         reasons.append("prim is inactive")
     if details["visibility"] == "invisible":
         reasons.append("visibility is set to 'invisible'")
-    if details["purpose"] and details["purpose"] != "default":
+    # A purpose inherited from an ancestor (e.g. guide) can hide a prim even
+    # when the prim authors no purpose opinion of its own. Judge against the
+    # purposes a default viewer renders, not just the literal 'default' token.
+    if details["purpose"] and details["purpose"] not in VIEWER_ENABLED_PURPOSES:
         reasons.append("purpose '{}' is not rendered by default viewers".format(details["purpose"]))
 
     return {
