@@ -1,7 +1,10 @@
-# dcc-mcp-openusd
+# DCC Buddy for OpenUSD
 
 <p align="center">
-  <img src="docs/assets/dcc-mcp-openusd.svg" alt="DCC-MCP · OPENUSD" width="600">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-openusd-dark.svg">
+    <img src="docs/assets/dcc-mcp-openusd.svg" alt="DCC Buddy for OpenUSD" width="600">
+  </picture>
 </p>
 
 ## Scene gallery · 场景展示
@@ -15,7 +18,7 @@ imports it and produces the Cycles render.
 | ![Garden Light greenhouse with glass, brickwork and original procedural plants](docs/assets/gallery/garden-light.png) | ![Seedlight three-bay conservatory with amber foliage](docs/assets/gallery/seedlight-amber.png) |
 | An approved still with typed UV/texture authoring and CC0 surface/environment assets. | The original modular study: native instances, relative references, a payload and foliage variants. |
 
-Authoring combines typed DCC-MCP calls with explicit native `pxr` steps;
+Authoring combines typed DCC Buddy calls with explicit native `pxr` steps;
 Blender supplies rendering and final look development. These stills do not
 claim that every Blender shader node round-trips through USD.
 [What was tested, runtime boundaries and image credits](docs/gallery.md).
@@ -28,13 +31,13 @@ claim that every Blender shader node round-trips through USD.
 
 <!-- dcc-mcp-coverage-pointer:start -->
 <!-- Generated from dcc-mcp-catalog.yml by scripts/generate_adapter_pointer.py in dcc-mcp/dcc-mcp-core. Do not edit by hand. -->
-## Part of the DCC-MCP host matrix
+## Part of the DCC Buddy host matrix
 
-**dcc-mcp-openusd** — OpenUSD adapter and skills for DCC-MCP.
+**dcc-mcp-openusd** — OpenUSD adapter and skills for DCC Buddy.
 
-It is one of **49 host adapters** in the DCC-MCP catalog. Every adapter speaks the same
-MCP protocol and builds on the same core runtime contract; each one exposes the tools
-its own host needs on top of that.
+It is one of **49 host adapters** in the DCC Buddy catalog. Every adapter speaks the
+same MCP protocol and builds on the same core runtime contract; each one exposes the
+tools its own host needs on top of that.
 
 - [All host adapters and install metadata](https://dcc-mcp.github.io/ecosystem)
 - [Host matrix on the core README](https://github.com/dcc-mcp/dcc-mcp-core#readme)
@@ -248,7 +251,7 @@ The package ships eight bundled skills:
 | `openusd-composition` | Add sublayers, payloads, variant sets, and variant selections for multi-layer scenes. |
 | `openusd-timeline` | Import an OpenTimelineIO timeline into the stage time axis, export a stage back to OTIO, and assert round-trip parity. |
 
-Agents should follow the normal DCC-MCP flow:
+Agents should follow the normal DCC Buddy flow:
 
 1. `search_skills(query="openusd stage")`
 2. `load_skill("openusd-stage")`

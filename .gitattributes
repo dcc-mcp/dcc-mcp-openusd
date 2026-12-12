@@ -1,1 +1,7 @@
 * text=auto eol=lf
+
+# Keep the reviewed adapter SVG bytes stable across checkouts.
+/docs/assets/dcc-mcp-openusd.svg text eol=lf
+/docs/assets/dcc-buddy-openusd-dark.svg text eol=lf
+/docs/assets/dcc-buddy-openusd-icon.svg text eol=lf
+/docs/assets/dcc-buddy-openusd-icon-dark.svg text eol=lf

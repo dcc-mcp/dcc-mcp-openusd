@@ -1,0 +1,31 @@
+{
+  "product": "DCC Buddy",
+  "host": "openusd",
+  "source": "dcc-mcp/artwork",
+  "revision": "93d5f7b55ddb6877c1e3857d3e64252e6b17d667",
+  "version": "0.2.0-rc.1",
+  "manifest": "studio/adapters/manifest.json",
+  "manifestSha256": "29e3a18cd433cdf2c53e8a2fc39cbd134d61b2cbda1989c59490e35a804f4e74",
+  "assets": [
+    {
+      "path": "docs/assets/dcc-mcp-openusd.svg",
+      "source": "studio/adapters/openusd/lockup-light.svg",
+      "sha256": "f28ada90e4f609ba57151f7f68bdd36eeea68ee1256246b3b0f1fe65e54fcabd"
+    },
+    {
+      "path": "docs/assets/dcc-buddy-openusd-dark.svg",
+      "source": "studio/adapters/openusd/lockup-dark.svg",
+      "sha256": "6c2f5ea12684f25788e236739d7268a09d674dcacf1863a5c6faad25edb41ba9"
+    },
+    {
+      "path": "docs/assets/dcc-buddy-openusd-icon.svg",
+      "source": "studio/adapters/openusd/icon-light.svg",
+      "sha256": "f070826f59f28ad2ec37c41e5eb774d2ff0337f6b58b3c12f4674f604a8a5d48"
+    },
+    {
+      "path": "docs/assets/dcc-buddy-openusd-icon-dark.svg",
+      "source": "studio/adapters/openusd/icon-dark.svg",
+      "sha256": "fc1d5eaef2f614206a814f5d841cab48b6528f9621f54687dda201b5b8410165"
+    }
+  ]
+}
