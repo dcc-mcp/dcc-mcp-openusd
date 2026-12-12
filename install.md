@@ -1,9 +1,14 @@
 # Install dcc-mcp-openusd
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-openusd-icon-dark.svg">
+  <img align="right" src="docs/assets/dcc-buddy-openusd-icon.svg" width="32" height="32" alt="">
+</picture>
+
 ## Requirements
 
 - Python 3.9 or newer.
-- DCC-MCP Core 0.22.2 or newer.
+- DCC Buddy Core 0.22.2 or newer.
 - A wheel for `dcc-mcp-openusd` from PyPI or a trusted release/build source.
 - Optional `usd-core` 24.11 or newer, below 27, for full Pixar `pxr` capabilities.
 
@@ -199,7 +204,7 @@ not an active OpenUSD service.
 
 ### `core_version_below_floor` / exit 10
 
-Upgrade DCC-MCP Core to at least 0.22.2 in the same Python environment.
+Upgrade DCC Buddy Core to at least 0.22.2 in the same Python environment.
 
 ### `pxr_version_below_floor` / exit 10
 
