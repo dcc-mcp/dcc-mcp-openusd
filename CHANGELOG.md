@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.12.0...v0.13.0) (2026-12-12)
+
+
+### Features
+
+* refresh DCC Buddy branding for OpenUSD ([e692be2](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/e692be284726325541ad247d5230460c3c945c10))
+* refresh DCC Buddy branding for OpenUSD ([6c6ef72](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/6c6ef724e89293b52dfa5d91fbc9d0810ac4e765))
+
 ## [0.12.0](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.11.2...v0.12.0) (2026-12-09)
 
 
