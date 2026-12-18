@@ -35,6 +35,10 @@ if TYPE_CHECKING:
 class OpenUsdError(RuntimeError):
     """Raised for user-facing OpenUSD tool failures."""
 
+    def __init__(self, message: str, code: str = "openusd_error") -> None:
+        super().__init__(message)
+        self.code = code
+
 
 @dataclass
 class RuntimeInfo:
@@ -2554,6 +2558,182 @@ def create_points(
         "stage_file": str(path),
         "prim_path": prim_path,
         "point_count": point_count,
+        "runtime": "pxr",
+    }
+
+
+# ---------------------------------------------------------------------------
+# UsdGeom.PointInstancer authoring — pxr-required
+# ---------------------------------------------------------------------------
+
+
+_INSTANCER_FLOAT32_MAX = 3.4028234e38  # Gf.Vec3f component range (positions, scales)
+_INSTANCER_HALF_MAX = 65504.0  # Gf.Quath component range (half precision)
+
+
+def _instancer_number(value: Any, name: str, limit: float) -> float:
+    """Convert one numeric input to a finite float within ``limit`` magnitude.
+
+    Oversized JSON integers raise ``OverflowError`` on ``float()``; normalise
+    that and out-of-range values to the same structured ``invalid_array`` error.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise OpenUsdError(f"{name} must contain only finite numbers", "invalid_array")
+    try:
+        number = float(value)
+    except OverflowError:
+        raise OpenUsdError(f"{name} must contain only finite numbers", "invalid_array") from None
+    if not math.isfinite(number) or abs(number) > limit:
+        raise OpenUsdError(f"{name} must contain only finite numbers within range", "invalid_array")
+    return number
+
+
+def _instancer_vec3(values: Any, name: str) -> tuple[float, float, float]:
+    """Validate one three-component numeric instance value (float32 range)."""
+    if isinstance(values, (str, bytes)) or not isinstance(values, (list, tuple)) or len(values) != 3:
+        raise OpenUsdError(f"{name} must contain exactly 3 numbers", "invalid_array")
+    numbers = [_instancer_number(value, name, _INSTANCER_FLOAT32_MAX) for value in values]
+    return numbers[0], numbers[1], numbers[2]
+
+
+def _instancer_orientation(value: Any, name: str) -> tuple[float, float, float, float]:
+    """Validate one quaternion as (real, i, j, k) in half-precision range."""
+    if isinstance(value, (str, bytes)) or not isinstance(value, (list, tuple)) or len(value) != 4:
+        raise OpenUsdError(f"{name} must contain exactly 4 numbers (real, i, j, k)", "invalid_array")
+    numbers = [_instancer_number(item, name, _INSTANCER_HALF_MAX) for item in value]
+    return numbers[0], numbers[1], numbers[2], numbers[3]
+
+
+def create_point_instancer(
+    stage_file: str,
+    prim_path: str,
+    prototype_paths: List[str],
+    positions: List[List[float]],
+    proto_indices: List[int],
+    orientations: Optional[List[List[float]]] = None,
+    scales: Optional[List[List[float]]] = None,
+    ids: Optional[List[int]] = None,
+    invisible_ids: Optional[List[int]] = None,
+) -> Dict[str, Any]:
+    """Create a typed ``UsdGeom.PointInstancer`` with validated instance arrays.
+
+    One prototype prim drives many instances: ``positions`` holds one transform
+    per instance and ``proto_indices`` selects which prototype each instance
+    uses. ``orientations`` are (real, i, j, k) quaternions. This is a
+    pxr-required authoring path; text-fallback stages are left untouched.
+    """
+    if not detect_runtime().has_pxr:
+        raise OpenUsdError(
+            "PointInstancer authoring requires the Pixar USD (pxr) package. Install it with: pip install usd-core",
+            "requires_pxr",
+        )
+
+    path = _existing_file(stage_file)
+    prim_path = _normalize_prim_path(prim_path)
+    if not prototype_paths:
+        raise OpenUsdError("prototype_paths must contain at least one prototype prim path", "empty_prototypes")
+    for candidate in prototype_paths:
+        _normalize_prim_path(candidate)
+    if len(set(prototype_paths)) != len(prototype_paths):
+        raise OpenUsdError("prototype_paths must not contain duplicates", "duplicate_prototype")
+    if not positions:
+        raise OpenUsdError("positions must contain at least one instance", "empty_instances")
+
+    position_values = [_instancer_vec3(value, f"positions[{index}]") for index, value in enumerate(positions)]
+    count = len(position_values)
+
+    indices: list[int] = []
+    for value in proto_indices:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise OpenUsdError("proto_indices must contain integers", "invalid_proto_index")
+        indices.append(int(value))
+    if len(indices) != count:
+        raise OpenUsdError("proto_indices must contain one value per instance", "length_mismatch")
+    if any(index < 0 or index >= len(prototype_paths) for index in indices):
+        raise OpenUsdError("proto_indices contains an index outside the prototype list", "proto_index_out_of_range")
+
+    orientation_values: Optional[list[tuple[float, float, float, float]]] = None
+    if orientations is not None:
+        if len(orientations) != count:
+            raise OpenUsdError("orientations must contain one value per instance", "length_mismatch")
+        orientation_values = [
+            _instancer_orientation(value, f"orientations[{index}]") for index, value in enumerate(orientations)
+        ]
+
+    scale_values: Optional[list[tuple[float, float, float]]] = None
+    if scales is not None:
+        if len(scales) != count:
+            raise OpenUsdError("scales must contain one value per instance", "length_mismatch")
+        scale_values = [_instancer_vec3(value, f"scales[{index}]") for index, value in enumerate(scales)]
+
+    id_values: Optional[list[int]] = None
+    if ids is not None:
+        if len(ids) != count:
+            raise OpenUsdError("ids must contain one value per instance", "length_mismatch")
+        id_values = []
+        for value in ids:
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise OpenUsdError("ids must contain integers", "invalid_array")
+            id_values.append(int(value))
+
+    invisible_values: Optional[list[int]] = None
+    if invisible_ids is not None:
+        invisible_values = []
+        # USD masks by ID value: when ids are supplied, invisible_ids must match
+        # an id; otherwise IDs default to instance indices (0..count-1).
+        id_set = set(id_values) if id_values is not None else None
+        for value in invisible_ids:
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise OpenUsdError("invisible_ids must contain integers", "invalid_array")
+            valid = value in id_set if id_set is not None else 0 <= value < count
+            if not valid:
+                raise OpenUsdError(
+                    "invisible_ids must match an entry of ids (or an instance index when ids is omitted)",
+                    "invisible_id_out_of_range",
+                )
+            invisible_values.append(int(value))
+
+    from pxr import Gf, Sdf, UsdGeom, Vt  # type: ignore
+
+    stage = _open_stage(path)
+    for prototype in prototype_paths:
+        if not stage.GetPrimAtPath(prototype):
+            raise OpenUsdError(f"Prototype prim does not exist: {prototype}", "prototype_missing")
+
+    instancer = UsdGeom.PointInstancer.Define(stage, prim_path)
+
+    # An explicit list removes stale targets authored in weaker layers; a
+    # clear-then-prepend would let those opinions survive composition.
+    prototypes_rel = instancer.GetPrototypesRel()
+    prototypes_rel.SetTargets([Sdf.Path(prototype) for prototype in prototype_paths])
+
+    instancer.CreatePositionsAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*value) for value in position_values]))
+    instancer.CreateProtoIndicesAttr().Set(Vt.IntArray(indices))
+
+    # Define() returns the existing prim, so an omitted optional array must be
+    # cleared or it would leave stale data that fails composed-stage validation.
+    prim = instancer.GetPrim()
+    for name in ("orientations", "scales", "ids", "invisibleIds"):
+        attr = prim.GetAttribute(name)
+        if attr:
+            attr.Clear()
+
+    if orientation_values is not None:
+        instancer.CreateOrientationsAttr().Set(Vt.QuathArray([Gf.Quath(*value) for value in orientation_values]))
+    if scale_values is not None:
+        instancer.CreateScalesAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*value) for value in scale_values]))
+    if id_values is not None:
+        instancer.CreateIdsAttr().Set(Vt.Int64Array(id_values))
+    if invisible_values is not None:
+        instancer.CreateInvisibleIdsAttr().Set(Vt.Int64Array(invisible_values))
+
+    stage.GetRootLayer().Save()
+    return {
+        "stage_file": str(path),
+        "prim_path": prim_path,
+        "prototype_paths": list(prototype_paths),
+        "instance_count": count,
+        "prototype_count": len(prototype_paths),
         "runtime": "pxr",
     }
 
