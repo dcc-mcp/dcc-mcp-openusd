@@ -4,6 +4,7 @@ Bundled OpenUSD skills are intentionally small and progressive:
 
 - `openusd-project`: project folder lifecycle and snapshots.
 - `openusd-stage`: stage authoring and inspection, including indexed mesh UVs.
+- `openusd-instancer`: typed `UsdGeom.PointInstancer` authoring with validated instance arrays and prototype targets.
 - `openusd-validate`: validation and USDZ-style packaging.
 - `openusd-material`: material authoring (UsdShadeMaterial, UsdPreviewSurface), portable UV texture networks, and binding.
 - `openusd-light-camera`: camera (UsdGeomCamera) and light (DistantLight, SphereLight) creation with transforms.

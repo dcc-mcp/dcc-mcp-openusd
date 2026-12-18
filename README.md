@@ -162,6 +162,7 @@ Every public function returns a `"runtime"` field in its result dict —
 | `list_stage`, `define_xform`, `define_prim` | USDA parse + insert | Native API |
 | `add_reference`, `set_xform_ops` | USDA text | Native API |
 | `validate_stage` | Root-layer rules (USDA parse) | Root-layer rules + composed VDB/instancer checks |
+| `create_point_instancer` | — | Typed arrays with validation; requires pxr |
 | `fix_reference_path` (report + rewrite) | USDA text | Shared readback |
 | `suggest_material_bind` (suggest) | USDA parse | Shared readback |
 | `snapshot_stage` | File copy | File copy |
@@ -238,12 +239,13 @@ verify never start the service or daemon.
 
 ## Bundled Skills
 
-The package ships eight bundled skills:
+The package ships nine bundled skills:
 
 | Skill | Purpose |
 | --- | --- |
 | `openusd-project` | Create self-contained project folders and snapshots. |
 | `openusd-stage` | Create stages, list prims, define xforms, set xform ops, modify stage metadata, add references, and repair broken reference paths. |
+| `openusd-instancer` | Create typed `UsdGeom.PointInstancer` prims with validated instance arrays and prototype targets (requires pxr). |
 | `openusd-validate` | Validate stage invariants and package a USDZ-style archive. |
 | `openusd-material` | Create UsdShadeMaterial prims, attach UsdPreviewSurface shaders, bind materials to geometry, and suggest missing bindings. |
 | `openusd-light-camera` | Create cameras (UsdGeomCamera) and lights (DistantLight, SphereLight) with transforms. |
