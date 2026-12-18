@@ -2567,27 +2567,40 @@ def create_points(
 # ---------------------------------------------------------------------------
 
 
+_INSTANCER_FLOAT32_MAX = 3.4028234e38  # Gf.Vec3f component range (positions, scales)
+_INSTANCER_HALF_MAX = 65504.0  # Gf.Quath component range (half precision)
+
+
+def _instancer_number(value: Any, name: str, limit: float) -> float:
+    """Convert one numeric input to a finite float within ``limit`` magnitude.
+
+    Oversized JSON integers raise ``OverflowError`` on ``float()``; normalise
+    that and out-of-range values to the same structured ``invalid_array`` error.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise OpenUsdError(f"{name} must contain only finite numbers", "invalid_array")
+    try:
+        number = float(value)
+    except OverflowError:
+        raise OpenUsdError(f"{name} must contain only finite numbers", "invalid_array") from None
+    if not math.isfinite(number) or abs(number) > limit:
+        raise OpenUsdError(f"{name} must contain only finite numbers within range", "invalid_array")
+    return number
+
+
 def _instancer_vec3(values: Any, name: str) -> tuple[float, float, float]:
-    """Validate one three-component numeric instance value."""
+    """Validate one three-component numeric instance value (float32 range)."""
     if isinstance(values, (str, bytes)) or not isinstance(values, (list, tuple)) or len(values) != 3:
         raise OpenUsdError(f"{name} must contain exactly 3 numbers", "invalid_array")
-    numbers: list[float] = []
-    for value in values:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
-            raise OpenUsdError(f"{name} must contain only finite numbers", "invalid_array")
-        numbers.append(float(value))
+    numbers = [_instancer_number(value, name, _INSTANCER_FLOAT32_MAX) for value in values]
     return numbers[0], numbers[1], numbers[2]
 
 
 def _instancer_orientation(value: Any, name: str) -> tuple[float, float, float, float]:
-    """Validate one quaternion as (real, i, j, k)."""
+    """Validate one quaternion as (real, i, j, k) in half-precision range."""
     if isinstance(value, (str, bytes)) or not isinstance(value, (list, tuple)) or len(value) != 4:
         raise OpenUsdError(f"{name} must contain exactly 4 numbers (real, i, j, k)", "invalid_array")
-    numbers: list[float] = []
-    for item in value:
-        if isinstance(item, bool) or not isinstance(item, (int, float)) or not math.isfinite(float(item)):
-            raise OpenUsdError(f"{name} must contain only finite numbers", "invalid_array")
-        numbers.append(float(item))
+    numbers = [_instancer_number(item, name, _INSTANCER_HALF_MAX) for item in value]
     return numbers[0], numbers[1], numbers[2], numbers[3]
 
 
@@ -2666,12 +2679,17 @@ def create_point_instancer(
     invisible_values: Optional[list[int]] = None
     if invisible_ids is not None:
         invisible_values = []
+        # USD masks by ID value: when ids are supplied, invisible_ids must match
+        # an id; otherwise IDs default to instance indices (0..count-1).
+        id_set = set(id_values) if id_values is not None else None
         for value in invisible_ids:
             if isinstance(value, bool) or not isinstance(value, int):
                 raise OpenUsdError("invisible_ids must contain integers", "invalid_array")
-            if value < 0 or value >= count:
+            valid = value in id_set if id_set is not None else 0 <= value < count
+            if not valid:
                 raise OpenUsdError(
-                    "invisible_ids contains an index outside the instance list", "invisible_id_out_of_range"
+                    "invisible_ids must match an entry of ids (or an instance index when ids is omitted)",
+                    "invisible_id_out_of_range",
                 )
             invisible_values.append(int(value))
 
@@ -2683,16 +2701,23 @@ def create_point_instancer(
             raise OpenUsdError(f"Prototype prim does not exist: {prototype}", "prototype_missing")
 
     instancer = UsdGeom.PointInstancer.Define(stage, prim_path)
+
+    # An explicit list removes stale targets authored in weaker layers; a
+    # clear-then-prepend would let those opinions survive composition.
     prototypes_rel = instancer.GetPrototypesRel()
-    try:
-        prototypes_rel.ClearTargets(True)
-    except TypeError:
-        prototypes_rel.ClearTargets()
-    for prototype in prototype_paths:
-        prototypes_rel.AddTarget(Sdf.Path(prototype))
+    prototypes_rel.SetTargets([Sdf.Path(prototype) for prototype in prototype_paths])
 
     instancer.CreatePositionsAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*value) for value in position_values]))
     instancer.CreateProtoIndicesAttr().Set(Vt.IntArray(indices))
+
+    # Define() returns the existing prim, so an omitted optional array must be
+    # cleared or it would leave stale data that fails composed-stage validation.
+    prim = instancer.GetPrim()
+    for name in ("orientations", "scales", "ids", "invisibleIds"):
+        attr = prim.GetAttribute(name)
+        if attr:
+            attr.Clear()
+
     if orientation_values is not None:
         instancer.CreateOrientationsAttr().Set(Vt.QuathArray([Gf.Quath(*value) for value in orientation_values]))
     if scale_values is not None:

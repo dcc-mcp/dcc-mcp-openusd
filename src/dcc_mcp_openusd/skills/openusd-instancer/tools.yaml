@@ -66,7 +66,9 @@ tools:
           items:
             type: integer
             minimum: 0
-          description: Optional indices of instances to hide.
+          description: >-
+            Optional instance IDs to hide. When ids is supplied each value must
+            match an id; otherwise values are instance indices (0-based).
     read_only: false
     destructive: false
     idempotent: true

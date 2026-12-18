@@ -40,14 +40,22 @@ create_point_instancer(
   prototype for each instance. Both must have the same, non-zero length.
 - `orientations` are per-instance `[real, i, j, k]` quaternions; `scales` are
   `[x, y, z]` triplets. Both are optional but must match the instance count.
-- `ids` assign stable identifiers; `invisible_ids` lists instance indices to
-  hide. Both are optional integers.
+- `ids` assign stable identifiers. `invisible_ids` lists instance **IDs** to
+  hide: when `ids` is supplied each value must match one of them; otherwise
+  values are 0-based instance indices. Both are optional integers.
 
 Every input is validated before anything is written: per-instance arrays must
-agree in length, `proto_indices` and `invisible_ids` must stay within range,
-and every prototype prim must exist. Violations return a structured error with
-a stable `error` code (for example `length_mismatch`,
-`proto_index_out_of_range`, `prototype_missing`) instead of writing bad data.
+agree in length, `proto_indices` must stay within the prototype range,
+`invisible_ids` must match an id (or an instance index when `ids` is omitted),
+numeric values must be finite and within the stored type's range, and every
+prototype prim must exist. Violations return a structured error with a stable
+`error` code (for example `length_mismatch`, `proto_index_out_of_range`,
+`invisible_id_out_of_range`, `prototype_missing`) instead of writing bad data.
+
+Calling the tool again on the same `prim_path` redefines the instancer and
+replaces its arrays: omitted optional arrays are cleared, so stored state
+always matches the latest call. The `prototypes` relationship is set explicitly
+so targets from weaker layers do not survive.
 
 The result reports `instance_count`, `prototype_count`, `prototype_paths` and
 `runtime: "pxr"`. Follow it with `openusd_validate__validate_stage` — the

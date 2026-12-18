@@ -51,6 +51,10 @@ class _Attr:
     def Get(self):
         return self.value
 
+    def Clear(self):
+        self.value = None
+        return True
+
 
 class _Rel:
     """A stand-in for the ``prototypes`` relationship."""
@@ -58,19 +62,28 @@ class _Rel:
     def __init__(self):
         self.targets = []
 
-    def AddTarget(self, path):
-        self.targets.append(str(path))
+    def SetTargets(self, paths):
+        self.targets = [str(path) for path in paths]
         return True
 
-    def ClearTargets(self):
-        self.targets = []
-        return True
+
+class _InstancerPrim:
+    """Minimal ``Usd.Prim`` stand-in exposing authored attributes by name."""
+
+    def __init__(self, instancer):
+        self.instancer = instancer
+
+    def GetAttribute(self, name):
+        return self.instancer.attrs.setdefault(name, _Attr())
 
 
 class _Instancer:
     def __init__(self):
         self.attrs = {}
         self.rel = _Rel()
+
+    def GetPrim(self):
+        return _InstancerPrim(self)
 
     def CreatePositionsAttr(self):
         return self.attrs.setdefault("positions", _Attr())
@@ -213,7 +226,7 @@ class TestMockedAuthoring:
             orientations=[[1, 0, 0, 0], [1, 0, 0, 0], [1, 0, 0, 0]],
             scales=[[1, 1, 1], [2, 2, 2], [3, 3, 3]],
             ids=[10, 11, 12],
-            invisible_ids=[1],
+            invisible_ids=[11],
         )
 
         assert result["runtime"] == "pxr"
@@ -227,7 +240,73 @@ class TestMockedAuthoring:
         assert len(stage.instancer.CreateOrientationsAttr().Get()) == 3
         assert len(stage.instancer.CreateScalesAttr().Get()) == 3
         assert list(stage.instancer.CreateIdsAttr().Get()) == [10, 11, 12]
-        assert list(stage.instancer.CreateInvisibleIdsAttr().Get()) == [1]
+        assert list(stage.instancer.CreateInvisibleIdsAttr().Get()) == [11]
+
+    def test_invisible_ids_match_ids_not_positions(self, mock_pxr):
+        """With explicit ids, USD masks by id value; a positional index is rejected."""
+        stage_file, _stage = mock_pxr
+        args = _base_args(stage_file)
+        args.update(ids=[10, 11, 12], invisible_ids=[11])
+        create_point_instancer(**args)  # a real id is accepted and hides that instance
+
+        args["invisible_ids"] = [1]  # position 1, not an id -> rejected
+        with pytest.raises(OpenUsdError) as exc:
+            create_point_instancer(**args)
+        assert exc.value.code == "invisible_id_out_of_range"
+
+    def test_invisible_ids_use_index_range_when_ids_omitted(self, mock_pxr):
+        stage_file, stage = mock_pxr
+        create_point_instancer(**_base_args(stage_file), invisible_ids=[2])
+        assert list(stage.instancer.CreateInvisibleIdsAttr().Get()) == [2]
+
+    def test_omitted_optional_arrays_are_cleared_on_existing_instancer(self, mock_pxr):
+        """Redefining the prim without optional arrays must not leave stale data."""
+        stage_file, stage = mock_pxr
+        create_point_instancer(
+            **_base_args(stage_file),
+            orientations=[[1, 0, 0, 0]] * 3,
+            scales=[[1, 1, 1]] * 3,
+            ids=[10, 11, 12],
+            invisible_ids=[11],
+        )
+        create_point_instancer(
+            stage_file=str(stage_file),
+            prim_path="/World/Forest",
+            prototype_paths=["/World/ProtoA"],
+            positions=[[0, 0, 0]],
+            proto_indices=[0],
+        )
+        assert stage.instancer.CreateOrientationsAttr().Get() is None
+        assert stage.instancer.CreateScalesAttr().Get() is None
+        assert stage.instancer.CreateIdsAttr().Get() is None
+        assert stage.instancer.CreateInvisibleIdsAttr().Get() is None
+
+    def test_oversized_integer_is_structured_error(self, mock_pxr):
+        """A huge JSON int overflows float() but must still return invalid_array."""
+        stage_file, stage = mock_pxr
+        args = _base_args(stage_file)
+        args["positions"] = [[10**400, 0, 0]]
+        with pytest.raises(OpenUsdError) as exc:
+            create_point_instancer(**args)
+        assert exc.value.code == "invalid_array"
+        assert stage.defined is None
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"positions": [[1e100, 0, 0]]},  # beyond float32 range -> inf in Gf.Vec3f
+            {"scales": [[1e100, 1, 1]] * 3},
+            {"orientations": [[1e10, 0, 0, 0]] * 3},  # beyond half precision -> inf in Gf.Quath
+        ],
+    )
+    def test_out_of_range_finite_values_rejected(self, mock_pxr, overrides):
+        stage_file, stage = mock_pxr
+        args = _base_args(stage_file)
+        args.update(overrides)
+        with pytest.raises(OpenUsdError) as exc:
+            create_point_instancer(**args)
+        assert exc.value.code == "invalid_array"
+        assert stage.defined is None
 
     @pytest.mark.parametrize(
         "overrides, code",
@@ -309,7 +388,7 @@ class TestNativeRoundTrip:
             orientations=[[1, 0, 0, 0], [1, 0, 0, 0]],
             scales=[[1, 1, 1], [2, 2, 2]],
             ids=[7, 8],
-            invisible_ids=[1],
+            invisible_ids=[8],
         )
         assert result["runtime"] == "pxr"
 
