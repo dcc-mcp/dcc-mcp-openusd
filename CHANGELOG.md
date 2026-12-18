@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.14.0](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.13.0...v0.14.0) (2026-12-18)
+
+
+### Features
+
+* **instancer:** add typed UsdGeom.PointInstancer authoring tool ([8f63765](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/8f63765f1bd401402d78739b36d35e748dffcd8c))
+* **instancer:** add typed UsdGeom.PointInstancer authoring tool ([fcf0ca2](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/fcf0ca29c880517a209df9d05ce81a66c7fa0d70))
+
+
+### Bug Fixes
+
+* **instancer:** address review findings on typed authoring ([55e5663](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/55e5663aa10e79c4b6d6c1907dc06a5bf8856701))
+
 ## [0.13.0](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.12.0...v0.13.0) (2026-12-12)
 
 
