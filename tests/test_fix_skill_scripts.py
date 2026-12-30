@@ -13,6 +13,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from dcc_mcp_core.runtime.postcondition import POSTCONDITION_SCHEMA_VERSION, POSTCONDITION_UNVERIFIED, UNVERIFIED_FAIL
 
 from dcc_mcp_openusd.runtime import RuntimeInfo
 
@@ -54,8 +55,44 @@ def test_fix_reference_path_reports_success_when_it_repairs(tmp_path):
     assert result["success"] is True
     assert result["error"] is None
     assert result["context"]["targets"][0]["status"] == "fixed"
+    assert result["postcondition"]["schema_version"] == POSTCONDITION_SCHEMA_VERSION
     assert result["postcondition"]["verified"] is True
     assert result["postcondition"]["method"] == "stage_readback"
+    assert result["postcondition"]["policy"] == UNVERIFIED_FAIL
+    assert result["postcondition"]["expected"] == "fixed"
+    assert result["postcondition"]["actual"] == "fixed"
+    assert result["postcondition"]["checks"][0]["verified"] is True
+
+
+def test_fix_reference_path_fails_closed_when_readback_unverified(tmp_path, monkeypatch):
+    """An apply whose readback cannot confirm the write must fail with verified=False."""
+    tool = _load_script("openusd-stage/scripts/fix_reference_path.py")
+    stage = tmp_path / "scene.usda"
+    monkeypatch.setattr(
+        tool,
+        "fix_reference_path",
+        lambda **kwargs: {
+            "stage_file": str(stage),
+            "runtime": "text-fallback",
+            "applied": True,
+            "targets": [{"prim_path": "/World/Prop", "asset_path": "./prop.usda", "status": "fixed"}],
+            "unresolved": [],
+            "failed": [],
+            "verified": False,
+        },
+    )
+
+    result = tool.main(stage_file=str(stage), apply=True)
+
+    assert result["success"] is False
+    assert result["error"] == POSTCONDITION_UNVERIFIED
+    assert result["postcondition"]["schema_version"] == POSTCONDITION_SCHEMA_VERSION
+    assert result["postcondition"]["verified"] is False
+    assert result["postcondition"]["method"] == "stage_readback"
+    assert result["postcondition"]["policy"] == UNVERIFIED_FAIL
+    assert result["postcondition"]["expected"] == "fixed"
+    assert result["postcondition"]["actual"] == "unverified"
+    assert result["postcondition"]["checks"][0]["verified"] is False
 
 
 def test_fix_reference_path_warns_instead_of_succeeding_silently(tmp_path):
@@ -367,3 +404,89 @@ def test_suggest_material_bind_fails_on_a_binary_stage(tmp_path):
     assert result["success"] is False
     assert result["error"] == "material_bind_failed"
     assert "binary" in result["context"]["failed"][0]["detail"]
+
+
+def test_suggest_material_bind_emits_core_postcondition_contract(tmp_path, monkeypatch):
+    """A verified material bind emits dcc-mcp.postcondition.v1 evidence."""
+    tool = _load_script("openusd-material/scripts/suggest_material_bind.py")
+    stage = tmp_path / "scene.usda"
+    monkeypatch.setattr(
+        tool,
+        "suggest_material_bind",
+        lambda **kwargs: {
+            "stage_file": str(stage),
+            "runtime": "pxr",
+            "applied": True,
+            "suggestions": [
+                {"prim_path": "/World/Prop", "material_path": "/World/Paint", "reason": "explicit_request"}
+            ],
+            "unresolved": [],
+            "failed": [],
+            "verified": True,
+        },
+    )
+
+    result = tool.main(
+        stage_file=str(stage),
+        prim_path="/World/Prop",
+        material_path="/World/Paint",
+        apply=True,
+    )
+
+    assert result["success"] is True
+    assert result["error"] is None
+    assert result["postcondition"]["schema_version"] == POSTCONDITION_SCHEMA_VERSION
+    assert result["postcondition"]["verified"] is True
+    assert result["postcondition"]["method"] == "stage_readback"
+    assert result["postcondition"]["policy"] == UNVERIFIED_FAIL
+    assert result["postcondition"]["expected"] == "applied"
+    assert result["postcondition"]["actual"] == "applied"
+    assert result["postcondition"]["checks"][0]["verified"] is True
+
+
+def test_suggest_material_bind_fails_closed_when_readback_unverified(tmp_path, monkeypatch):
+    """A material bind whose readback is unverified must fail closed."""
+    tool = _load_script("openusd-material/scripts/suggest_material_bind.py")
+    stage = tmp_path / "scene.usda"
+    monkeypatch.setattr(
+        tool,
+        "suggest_material_bind",
+        lambda **kwargs: {
+            "stage_file": str(stage),
+            "runtime": "pxr",
+            "applied": True,
+            "suggestions": [
+                {"prim_path": "/World/Prop", "material_path": "/World/Paint", "reason": "explicit_request"}
+            ],
+            "unresolved": [],
+            "failed": [],
+            "verified": False,
+        },
+    )
+
+    result = tool.main(
+        stage_file=str(stage),
+        prim_path="/World/Prop",
+        material_path="/World/Paint",
+        apply=True,
+    )
+
+    assert result["success"] is False
+    assert result["error"] == POSTCONDITION_UNVERIFIED
+    assert result["postcondition"]["schema_version"] == POSTCONDITION_SCHEMA_VERSION
+    assert result["postcondition"]["verified"] is False
+    assert result["postcondition"]["method"] == "stage_readback"
+    assert result["postcondition"]["policy"] == UNVERIFIED_FAIL
+    assert result["postcondition"]["expected"] == "applied"
+    assert result["postcondition"]["actual"] == "unverified"
+    assert result["postcondition"]["checks"][0]["verified"] is False
+
+
+def test_suggest_material_bind_dry_run_omits_postcondition():
+    """Dry-run suggestions must never attach postcondition evidence."""
+    tool = _load_script("openusd-material/scripts/suggest_material_bind.py")
+
+    result = tool.main(stage_file=str(DATA_DIR / "unbound_material.usda"))
+
+    assert result["success"] is True
+    assert "postcondition" not in result

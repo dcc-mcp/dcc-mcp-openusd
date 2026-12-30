@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from dcc_mcp_core.runtime.postcondition import UNVERIFIED_FAIL, PostconditionCheck, apply_postcondition
 from dcc_mcp_core.skill import run_main, skill_entry, skill_error, skill_success, skill_warning
 
 from dcc_mcp_openusd.runtime import suggest_material_bind
@@ -87,14 +88,23 @@ def main(**kwargs) -> dict:
         )
 
     if result["applied"]:
-        return skill_success(
+        verified = bool(result.get("verified"))
+        envelope = skill_success(
             "Bound {} to {}".format(result["suggestions"][0]["material_path"], result["suggestions"][0]["prim_path"]),
             prompt="Re-run validate_stage to confirm the binding resolved.",
-            verified=result["verified"],
-            postcondition={"method": "stage_readback", "expected": "binding present", "actual": "applied"},
             stage_file=result["stage_file"],
             runtime=result["runtime"],
             suggestions=suggestions,
+        )
+        return apply_postcondition(
+            envelope,
+            PostconditionCheck(
+                "stage_readback",
+                read=lambda: "applied" if verified else "unverified",
+                expected="applied",
+                description="binding present",
+            ),
+            on_unverified=UNVERIFIED_FAIL,
         )
 
     message = "{} material binding suggestion(s) for {}".format(len(suggestions), result["stage_file"])

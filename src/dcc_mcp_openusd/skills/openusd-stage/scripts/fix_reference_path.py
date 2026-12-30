@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from dcc_mcp_core.runtime.postcondition import UNVERIFIED_FAIL, PostconditionCheck, apply_postcondition
 from dcc_mcp_core.skill import run_main, skill_entry, skill_error, skill_success, skill_warning
 
 from dcc_mcp_openusd.runtime import fix_reference_path
@@ -73,17 +74,26 @@ def main(**kwargs) -> dict:
                 targets=targets,
                 unresolved=unresolved,
             )
-        return skill_success(
+        verified = bool(result.get("verified"))
+        envelope = skill_success(
             "Rewrote {} broken reference(s) in {}".format(
                 len([target for target in targets if target["status"] == "fixed"]),
                 stage_file,
             ),
             prompt="Re-run validate_stage to confirm the stage is clean.",
-            verified=result["verified"],
-            postcondition={"method": "stage_readback", "expected": "reference resolves", "actual": "fixed"},
             stage_file=stage_file,
             runtime=result["runtime"],
             targets=targets,
+        )
+        return apply_postcondition(
+            envelope,
+            PostconditionCheck(
+                "stage_readback",
+                read=lambda: "fixed" if verified else "unverified",
+                expected="fixed",
+                description="reference resolves",
+            ),
+            on_unverified=UNVERIFIED_FAIL,
         )
 
     # ── dry run: nothing was written and nothing was meant to be ────────────
