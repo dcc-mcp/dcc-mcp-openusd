@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.1](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.14.0...v0.14.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **skills:** align postcondition payloads with dcc_mcp_core contract ([#100](https://github.com/dcc-mcp/dcc-mcp-openusd/issues/100)) ([12bee92](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/12bee922e0a01d3c285890f87e6e620febaa5527))
+
+
+### Documentation
+
+* refresh the generated DCC Buddy host matrix pointer ([#98](https://github.com/dcc-mcp/dcc-mcp-openusd/issues/98)) ([4d68b4e](https://github.com/dcc-mcp/dcc-mcp-openusd/commit/4d68b4ebb06b53c1360f5cc6af2dbc96cc9a2ea5))
+
 ## [0.14.0](https://github.com/dcc-mcp/dcc-mcp-openusd/compare/v0.13.0...v0.14.0) (2026-12-18)
 
 
