@@ -17,6 +17,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from dcc_mcp_core.runtime.postcondition import POSTCONDITION_SCHEMA_VERSION
 
 from dcc_mcp_openusd.runtime import _FIX_SKILL_BY_CODE, RuntimeInfo, detect_runtime
 from tests.validate_fix_loop import (
@@ -96,6 +97,7 @@ def test_reference_loop_closes(runtime_mode, stage, library):
     issue = issue_for_code(before, "UNRESOLVED_REFERENCE")
     fix = dispatch_suggested_fix(issue, search_dirs=[str(library)], apply=True)
     assert fix["success"] is True, fix.get("error")
+    assert fix["postcondition"]["schema_version"] == POSTCONDITION_SCHEMA_VERSION
     assert fix["postcondition"]["verified"] is True
     assert fix["postcondition"]["method"] == "stage_readback"
 
